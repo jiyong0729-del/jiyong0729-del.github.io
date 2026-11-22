@@ -386,22 +386,28 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
     if(!name || !message){ setStatus('이름과 메시지를 모두 입력해주세요.', 'err'); return; }
 
     submitBtn.disabled = true;
-    setStatus('저장 중…');
+    submitBtn.textContent = '⏳ 저장 중…';
+    setStatus('저장 중입니다… 잠시만요.');
 
     const { error } = await supabase
       .from('guestbook')
       .insert([{ name, message }]);
 
     if(error){
-      setStatus('저장 실패: ' + error.message, 'err');
+      setStatus('저장 실패: ' + error.message + ' (다시 시도해주세요)', 'err');
       submitBtn.disabled = false;
+      submitBtn.textContent = '✍️ 남기기';
       return;
     }
 
-    setStatus('저장 완료! 고마워요 🔵🔴', 'ok');
+    setStatus('✓ 저장 완료! 소중한 글 고마워요 🔵🔴', 'ok');
     msgEl.value = '';
-    submitBtn.disabled = false;
+    submitBtn.textContent = '✓ 저장 완료';
     loadEntries(); // 저장 후 즉시 다시 조회
+    setTimeout(() => {
+      submitBtn.disabled = false;
+      submitBtn.textContent = '✍️ 남기기';
+    }, 2000);
   });
 
   loadEntries();
