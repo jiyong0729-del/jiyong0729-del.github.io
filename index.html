@@ -309,15 +309,12 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
 </div>
 
 <!-- ====== Supabase 방명록 스크립트 ====== -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function(){
   "use strict";
 
-  // 🔑 Supabase 설정 — 아래 두 값을 본인 프로젝트 값으로 교체하세요.
-  //    Supabase 대시보드 > Project Settings > API 에서 확인할 수 있습니다.
-  const SUPABASE_URL = "https://kbpwlnxzjtqszxpuyzvr.supabase.co";
-  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImticHdsbnh6anRxc3p4cHV5enZyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM1OTMyMDYsImV4cCI6MjEwOTE2OTIwNn0.YCA3XsBhu0r2RZeWxJVgY_QiW8j3WvkI6hsvSLBuies";
+  // ☁️ AWS API (Supabase에서 이전) — API Gateway + Lambda + DynamoDB, ap-southeast-2
+  const API_BASE = "https://qxdjwkqzf6.execute-api.ap-southeast-2.amazonaws.com";
 
   const form = document.getElementById('gbForm');
   const nameEl = document.getElementById('gbName');
@@ -331,15 +328,6 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
     statusEl.className = 'gb-status' + (type ? ' ' + type : '');
   }
 
-  // 설정 안 됐을 때 안내
-  if(SUPABASE_URL.startsWith("YOUR_") || SUPABASE_ANON_KEY.startsWith("YOUR_")){
-    listEl.innerHTML = '<li class="gb-empty">⚠️ Supabase 설정이 필요합니다. index.html 상단 스크립트의 SUPABASE_URL / SUPABASE_ANON_KEY 값을 입력하세요.</li>';
-    setStatus('Supabase 연결 전입니다.', 'err');
-    return;
-  }
-
-  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
   function escapeHtml(s){
     return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   }
@@ -351,31 +339,28 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
     }catch(e){ return ''; }
   }
 
-  // 조회: 최신순으로 방명록 불러오기
+  // 조회: 최신순으로 방명록 불러오기 (AWS)
   async function loadEntries(){
-    const { data, error } = await supabase
-      .from('guestbook')
-      .select('*')
-      .order('created_at', { ascending:false })
-      .limit(50);
-
-    if(error){
-      listEl.innerHTML = '<li class="gb-empty">불러오기 실패: ' + escapeHtml(error.message) + '</li>';
-      return;
+    try{
+      const res = await fetch(API_BASE + '/api/guestbook');
+      const d = await res.json();
+      const data = d.items || [];
+      if(data.length === 0){
+        listEl.innerHTML = '<li class="gb-empty">아직 글이 없어요. 첫 번째로 남겨보세요!</li>';
+        return;
+      }
+      listEl.innerHTML = data.map(row => (
+        '<li class="gb-item">' +
+          '<div class="gb-head">' +
+            '<span class="gb-name">' + escapeHtml(row.name) + '</span>' +
+            '<span class="gb-date">' + formatDate(row.ts * 1000) + '</span>' +
+          '</div>' +
+          '<div class="gb-msg">' + escapeHtml(row.message) + '</div>' +
+        '</li>'
+      )).join('');
+    }catch(e){
+      listEl.innerHTML = '<li class="gb-empty">불러오기 실패: ' + escapeHtml(e.message) + '</li>';
     }
-    if(!data || data.length === 0){
-      listEl.innerHTML = '<li class="gb-empty">아직 글이 없어요. 첫 번째로 남겨보세요!</li>';
-      return;
-    }
-    listEl.innerHTML = data.map(row => (
-      '<li class="gb-item">' +
-        '<div class="gb-head">' +
-          '<span class="gb-name">' + escapeHtml(row.name) + '</span>' +
-          '<span class="gb-date">' + formatDate(row.created_at) + '</span>' +
-        '</div>' +
-        '<div class="gb-msg">' + escapeHtml(row.message) + '</div>' +
-      '</li>'
-    )).join('');
   }
 
   // 저장: 새 글 INSERT
@@ -389,12 +374,15 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
     submitBtn.textContent = '⏳ 저장 중…';
     setStatus('저장 중입니다… 잠시만요.');
 
-    const { error } = await supabase
-      .from('guestbook')
-      .insert([{ name, message }]);
-
-    if(error){
-      setStatus('저장 실패: ' + error.message + ' (다시 시도해주세요)', 'err');
+    try{
+      const res = await fetch(API_BASE + '/api/guestbook', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ name, message })
+      });
+      const d = await res.json();
+      if(!res.ok || !d.ok){ throw new Error(d.error || '저장 실패'); }
+    }catch(err){
+      setStatus('저장 실패: ' + err.message + ' (다시 시도해주세요)', 'err');
       submitBtn.disabled = false;
       submitBtn.textContent = '✍️ 남기기';
       return;
@@ -418,14 +406,11 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
 <script>
 (function(){
   "use strict";
-  const SUPABASE_URL = "https://kbpwlnxzjtqszxpuyzvr.supabase.co";
-  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImticHdsbnh6anRxc3p4cHV5enZyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM1OTMyMDYsImV4cCI6MjEwOTE2OTIwNn0.YCA3XsBhu0r2RZeWxJVgY_QiW8j3WvkI6hsvSLBuies";
+  const API_BASE = "https://qxdjwkqzf6.execute-api.ap-southeast-2.amazonaws.com";
 
   const listEl = document.getElementById('voteList');
   const statusEl = document.getElementById('voteStatus');
   if(!listEl) return;
-
-  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
   function setStatus(t, type){ statusEl.textContent = t || ''; statusEl.className = 'vote-status' + (type ? ' ' + type : ''); }
   function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -435,13 +420,13 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
   function markVoted(){ localStorage.setItem(VOTED_KEY, '1'); }
 
   async function loadVotes(){
-    const { data, error } = await supabase
-      .from('player_votes')
-      .select('*')
-      .order('votes', { ascending:false })
-      .order('name', { ascending:true });
-    if(error){ listEl.innerHTML = '<li class="gb-empty">불러오기 실패: ' + esc(error.message) + '</li>'; return; }
-    if(!data || data.length === 0){ listEl.innerHTML = '<li class="gb-empty">아직 투표 후보가 없습니다. (Supabase player_votes 테이블을 확인하세요)</li>'; return; }
+    let data;
+    try{
+      const res = await fetch(API_BASE + '/api/votes');
+      const d = await res.json();
+      data = d.items || [];
+    }catch(e){ listEl.innerHTML = '<li class="gb-empty">불러오기 실패: ' + esc(e.message) + '</li>'; return; }
+    if(data.length === 0){ listEl.innerHTML = '<li class="gb-empty">아직 투표 후보가 없습니다.</li>'; return; }
     const voted = hasVoted();
     const max = Math.max(1, ...data.map(r => r.votes || 0));
     const medals = ['🥇','🥈','🥉'];
@@ -450,22 +435,25 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
       const rank = i < 3 ? medals[i] : (i+1);
       const btn = voted
         ? '<button class="vote-btn" disabled>✓ 투표함</button>'
-        : '<button class="vote-btn" data-id="' + row.id + '">👍 투표</button>';
+        : '<button class="vote-btn" data-id="' + esc(row.id) + '">👍 투표</button>';
       return '<li class="vote-item"><div class="vote-rank">' + rank + '</div><div class="vote-main"><div class="vote-top"><span class="vote-name">' + esc(row.name) + '</span><span class="vote-count">' + (row.votes || 0) + '표</span></div><div class="vote-bar"><div class="vote-bar-fill" style="width:' + pct + '%"></div></div></div>' + btn + '</li>';
     }).join('');
     if(voted){ setStatus('이미 투표하셨어요. 투표는 1인 1회만 가능합니다. 🔵🔴', 'ok'); }
-    listEl.querySelectorAll('.vote-btn:not([disabled])').forEach(btn => { btn.addEventListener('click', () => castVote(parseInt(btn.dataset.id, 10), btn)); });
+    listEl.querySelectorAll('.vote-btn:not([disabled])').forEach(btn => { btn.addEventListener('click', () => castVote(btn.dataset.id, btn)); });
   }
 
   async function castVote(id, btn){
     if(hasVoted()){ setStatus('이미 투표하셨어요. 1인 1회만 가능합니다.', 'err'); loadVotes(); return; }
     btn.disabled = true;
     setStatus('투표 중…');
-    const { data: cur, error: e1 } = await supabase.from('player_votes').select('votes').eq('id', id).single();
-    if(e1){ setStatus('투표 실패: ' + e1.message, 'err'); btn.disabled = false; return; }
-    const next = (cur.votes || 0) + 1;
-    const { error: e2 } = await supabase.from('player_votes').update({ votes: next }).eq('id', id);
-    if(e2){ setStatus('투표 실패: ' + e2.message, 'err'); btn.disabled = false; return; }
+    try{
+      const res = await fetch(API_BASE + '/api/votes', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ id })
+      });
+      const d = await res.json();
+      if(!res.ok || !d.ok){ throw new Error(d.error || '투표 실패'); }
+    }catch(err){ setStatus('투표 실패: ' + err.message, 'err'); btn.disabled = false; return; }
     markVoted();
     setStatus('투표 완료! 고마워요 🔵🔴', 'ok');
     loadVotes();

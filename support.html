@@ -103,13 +103,11 @@ footer{text-align:center;padding:30px 0;font-size:13px;color:#64748b}
   <footer>© 2026 FC Barcelona Fan Website · <span class="vb">Visca el Barça! 🔵🔴</span></footer>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 (function(){
   "use strict";
-  const SUPABASE_URL = "https://kbpwlnxzjtqszxpuyzvr.supabase.co";
-  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImticHdsbnh6anRxc3p4cHV5enZyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTM1OTMyMDYsImV4cCI6MjEwOTE2OTIwNn0.YCA3XsBhu0r2RZeWxJVgY_QiW8j3WvkI6hsvSLBuies";
-  const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  // ☁️ AWS API (Supabase에서 이전) — API Gateway + Lambda + DynamoDB, ap-southeast-2
+  const API_BASE = "https://qxdjwkqzf6.execute-api.ap-southeast-2.amazonaws.com";
 
   const POS_LABEL = { GK:'골키퍼', DF:'수비수', MF:'미드필더', FW:'공격수' };
   const POS_ORDER = ['GK','DF','MF','FW'];
@@ -125,13 +123,17 @@ footer{text-align:center;padding:30px 0;font-size:13px;color:#64748b}
 
   function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
   function setCStatus(t,type){ cStatus.textContent=t||''; cStatus.className='c-status'+(type?' '+type:''); }
-  function fmtDate(iso){ try{ return new Date(iso).toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } }
+  function fmtDate(ms){ try{ return new Date(ms).toLocaleString('ko-KR',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } }
 
-  // 선수 응원(하트) 로드
+  // 선수 응원(하트) 로드 (AWS)
   async function loadCheers(){
-    const { data, error } = await supabase.from('player_cheers').select('*').order('position',{ascending:true}).order('name',{ascending:true});
-    if(error){ posWrap.innerHTML = '<p class="c-empty">불러오기 실패: '+esc(error.message)+'</p>'; return; }
-    if(!data || data.length===0){ posWrap.innerHTML = '<p class="c-empty">선수 데이터가 없습니다. (Supabase player_cheers 테이블을 확인하세요)</p>'; return; }
+    let data;
+    try{
+      const res = await fetch(API_BASE + '/api/cheers');
+      const d = await res.json();
+      data = d.items || [];
+    }catch(e){ posWrap.innerHTML = '<p class="c-empty">불러오기 실패: '+esc(e.message)+'</p>'; return; }
+    if(data.length===0){ posWrap.innerHTML = '<p class="c-empty">선수 데이터가 없습니다.</p>'; return; }
 
     // 포지션별 그룹화
     const groups = {};
@@ -142,16 +144,16 @@ footer{text-align:center;padding:30px 0;font-size:13px;color:#64748b}
       if(!groups[pos]) return;
       html += '<div class="pos-section"><div class="pos-title"><span class="pos-badge">'+pos+'</span> '+(POS_LABEL[pos]||pos)+'</div><div class="players">';
       groups[pos].forEach(p => {
-        html += '<div class="p-card"><div class="p-top"><span class="p-name">'+esc(p.name)+'</span><span class="p-meta">'+(p.number!=null?('#'+p.number):'')+'</span></div>'+
-          '<div class="cheer-row"><button class="cheer-btn" data-id="'+p.id+'">👏 응원</button>'+
-          '<span class="cheer-count" id="cc-'+p.id+'">❤️ '+(p.cheers||0)+'</span></div></div>';
+        html += '<div class="p-card"><div class="p-top"><span class="p-name">'+esc(p.name)+'</span></div>'+
+          '<div class="cheer-row"><button class="cheer-btn" data-id="'+esc(p.id)+'">👏 응원</button>'+
+          '<span class="cheer-count" id="cc-'+esc(p.id)+'">❤️ '+(p.cheers||0)+'</span></div></div>';
       });
       html += '</div></div>';
     });
     posWrap.innerHTML = html;
 
     posWrap.querySelectorAll('.cheer-btn').forEach(btn => {
-      btn.addEventListener('click', () => cheer(parseInt(btn.dataset.id,10)));
+      btn.addEventListener('click', () => cheer(btn.dataset.id));
     });
 
     // 댓글 대상 선택 옵션 채우기
@@ -164,38 +166,53 @@ footer{text-align:center;padding:30px 0;font-size:13px;color:#64748b}
     }
   }
 
-  // 응원 하트 +1 (여러 번 가능)
+  // 응원 하트 +1 (여러 번 가능) (AWS)
   async function cheer(id){
-    const { data: cur, error: e1 } = await supabase.from('player_cheers').select('cheers').eq('id',id).single();
-    if(e1){ return; }
-    const next = (cur.cheers||0)+1;
-    const { error: e2 } = await supabase.from('player_cheers').update({ cheers: next }).eq('id',id);
-    if(e2){ return; }
     const el = document.getElementById('cc-'+id);
-    if(el){ el.innerHTML = '<span class="heart-pop">❤️ '+next+'</span>'; }
+    // 낙관적 업데이트: 화면 먼저 +1
+    const curNum = el ? parseInt((el.textContent.match(/\d+/)||[0])[0],10) : 0;
+    try{
+      const res = await fetch(API_BASE + '/api/cheers', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ id })
+      });
+      const d = await res.json();
+      if(!res.ok || !d.ok) return;
+      if(el){ el.innerHTML = '<span class="heart-pop">❤️ '+(curNum+1)+'</span>'; }
+    }catch(e){ /* 무시 */ }
   }
 
-  // 응원 댓글 로드
+  // 응원 댓글 로드 (AWS)
   async function loadComments(){
-    const { data, error } = await supabase.from('player_comments').select('*').order('created_at',{ascending:false}).limit(50);
-    if(error){ cList.innerHTML = '<li class="c-empty">불러오기 실패: '+esc(error.message)+'</li>'; return; }
-    if(!data || data.length===0){ cList.innerHTML = '<li class="c-empty">아직 응원 댓글이 없어요. 첫 응원을 남겨보세요!</li>'; return; }
+    let data;
+    try{
+      const res = await fetch(API_BASE + '/api/comments');
+      const d = await res.json();
+      data = d.items || [];
+    }catch(e){ cList.innerHTML = '<li class="c-empty">불러오기 실패: '+esc(e.message)+'</li>'; return; }
+    if(data.length===0){ cList.innerHTML = '<li class="c-empty">아직 응원 댓글이 없어요. 첫 응원을 남겨보세요!</li>'; return; }
     cList.innerHTML = data.map(r =>
       '<li class="c-item"><div class="c-head"><span class="c-name">'+esc(r.name)+'</span>'+
-      (r.target ? '<span class="c-for">→ '+esc(r.target)+'</span>' : '')+
-      '<span class="c-date">'+fmtDate(r.created_at)+'</span></div>'+
+      (r.player ? '<span class="c-for">→ '+esc(r.player)+'</span>' : '')+
+      '<span class="c-date">'+fmtDate(r.ts*1000)+'</span></div>'+
       '<div class="c-msg">'+esc(r.message)+'</div></li>'
     ).join('');
   }
 
-  // 응원 댓글 저장
+  // 응원 댓글 저장 (AWS)
   cForm.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const name = cName.value.trim(), message = cMsg.value.trim(), target = cFor.value || null;
+    const name = cName.value.trim(), message = cMsg.value.trim(), player = cFor.value || '';
     if(!name || !message){ setCStatus('이름과 메시지를 입력해주세요.','err'); return; }
     cSubmit.disabled = true; setCStatus('응원 보내는 중…');
-    const { error } = await supabase.from('player_comments').insert([{ name, message, target }]);
-    if(error){ setCStatus('실패: '+error.message,'err'); cSubmit.disabled=false; return; }
+    try{
+      const res = await fetch(API_BASE + '/api/comments', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ name, message, player })
+      });
+      const d = await res.json();
+      if(!res.ok || !d.ok){ throw new Error(d.error || '실패'); }
+    }catch(err){ setCStatus('실패: '+err.message,'err'); cSubmit.disabled=false; return; }
     setCStatus('응원이 등록됐어요! 고마워요 🔵🔴','ok');
     cMsg.value=''; cSubmit.disabled=false;
     loadComments();
