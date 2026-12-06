@@ -185,6 +185,9 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
 .gb-item .gb-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:6px}
 .gb-item .gb-name{font-weight:800;color:#0f172a;font-size:15px}
 .gb-item .gb-date{font-size:12px;color:#94a3b8;white-space:nowrap}
+.gb-item .gb-del{margin-left:auto;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;font-size:12px;font-weight:700;padding:3px 9px;border-radius:7px;cursor:pointer;white-space:nowrap;transition:.15s}
+.gb-item .gb-del:hover{background:#fee2e2;border-color:#f87171}
+.gb-item .gb-del:disabled{opacity:.6;cursor:default}
 .gb-item .gb-msg{font-size:14px;color:#334155;white-space:pre-wrap;word-break:break-word}
 .gb-empty{font-size:14px;color:#94a3b8;text-align:center;padding:16px}
 
@@ -339,6 +342,12 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
     }catch(e){ return ''; }
   }
 
+  // 내가 쓴 글 ID 기억 (로그인 없이 '본인만 삭제' 구현)
+  const MINE_KEY = 'barca_my_posts';
+  function getMine(){ try{ return JSON.parse(localStorage.getItem(MINE_KEY) || '[]'); }catch(e){ return []; } }
+  function addMine(id){ const a = getMine(); if(!a.includes(id)){ a.push(id); localStorage.setItem(MINE_KEY, JSON.stringify(a)); } }
+  function removeMine(id){ localStorage.setItem(MINE_KEY, JSON.stringify(getMine().filter(x => x !== id))); }
+
   // 조회: 최신순으로 방명록 불러오기 (AWS)
   async function loadEntries(){
     try{
@@ -349,17 +358,44 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
         listEl.innerHTML = '<li class="gb-empty">아직 글이 없어요. 첫 번째로 남겨보세요!</li>';
         return;
       }
-      listEl.innerHTML = data.map(row => (
-        '<li class="gb-item">' +
+      const mine = getMine();
+      listEl.innerHTML = data.map(row => {
+        const isMine = mine.includes(row.id);
+        const delBtn = isMine ? '<button class="gb-del" data-id="' + escapeHtml(row.id) + '" title="내 글 삭제">🗑 삭제</button>' : '';
+        return '<li class="gb-item">' +
           '<div class="gb-head">' +
             '<span class="gb-name">' + escapeHtml(row.name) + '</span>' +
             '<span class="gb-date">' + formatDate(row.ts * 1000) + '</span>' +
+            delBtn +
           '</div>' +
           '<div class="gb-msg">' + escapeHtml(row.message) + '</div>' +
-        '</li>'
-      )).join('');
+        '</li>';
+      }).join('');
+      listEl.querySelectorAll('.gb-del').forEach(btn => {
+        btn.addEventListener('click', () => deleteEntry(btn.dataset.id, btn));
+      });
     }catch(e){
       listEl.innerHTML = '<li class="gb-empty">불러오기 실패: ' + escapeHtml(e.message) + '</li>';
+    }
+  }
+
+  // 삭제: 내가 쓴 글만 (AWS DELETE)
+  async function deleteEntry(id, btn){
+    if(!confirm('이 글을 삭제할까요?')) return;
+    btn.disabled = true; btn.textContent = '삭제 중…';
+    try{
+      const res = await fetch(API_BASE + '/api/guestbook', {
+        method:'DELETE', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ id })
+      });
+      const d = await res.json();
+      if(!res.ok || !d.ok){ throw new Error(d.error || '삭제 실패'); }
+      removeMine(id);
+      setStatus('글을 삭제했어요.', 'ok');
+      loadEntries();
+    }catch(err){
+      setStatus('삭제 실패: ' + err.message, 'err');
+      btn.disabled = false; btn.textContent = '🗑 삭제';
     }
   }
 
@@ -381,6 +417,7 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
       });
       const d = await res.json();
       if(!res.ok || !d.ok){ throw new Error(d.error || '저장 실패'); }
+      if(d.id){ addMine(d.id); }  // 내가 쓴 글로 기억 → 내 글에만 삭제 버튼
     }catch(err){
       setStatus('저장 실패: ' + err.message + ' (다시 시도해주세요)', 'err');
       submitBtn.disabled = false;
