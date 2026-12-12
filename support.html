@@ -67,6 +67,9 @@ body{min-height:100vh;background:var(--ink);color:#1a2235;font-family:'Apple SD 
 
 footer{text-align:center;padding:30px 0;font-size:13px;color:#64748b}
 .vb{color:var(--grana);font-weight:700}
+.p-avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid #fff;box-shadow:0 3px 8px rgba(0,30,80,.15);background:#e2e8f0}
+.p-ini{width:44px;height:44px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;color:#fff;background:linear-gradient(135deg,#004d98,#a50044);border:2px solid #fff}
+.p-top{display:flex;align-items:center;gap:10px}
 </style>
 </head>
 <body>
@@ -111,6 +114,7 @@ footer{text-align:center;padding:30px 0;font-size:13px;color:#64748b}
 
   const POS_LABEL = { GK:'골키퍼', DF:'수비수', MF:'미드필더', FW:'공격수' };
   const POS_ORDER = ['GK','DF','MF','FW'];
+  const HAS_PHOTO = {terstegen:1,cubarsi:1,yamal:1,lewandowski:1};
 
   const posWrap = document.getElementById('positions');
   const cForm = document.getElementById('cForm');
@@ -144,7 +148,8 @@ footer{text-align:center;padding:30px 0;font-size:13px;color:#64748b}
       if(!groups[pos]) return;
       html += '<div class="pos-section"><div class="pos-title"><span class="pos-badge">'+pos+'</span> '+(POS_LABEL[pos]||pos)+'</div><div class="players">';
       groups[pos].forEach(p => {
-        html += '<div class="p-card"><div class="p-top"><span class="p-name">'+esc(p.name)+'</span></div>'+
+        var av = HAS_PHOTO[p.id] ? '<img class="p-avatar" src="images/'+p.id+'.jpg" alt="'+esc(p.name)+'" loading="lazy">' : '<span class="p-ini">'+esc(p.name.charAt(0))+'</span>';
+        html += '<div class="p-card"><div class="p-top">'+av+'<span class="p-name">'+esc(p.name)+'</span></div>'+
           '<div class="cheer-row"><button class="cheer-btn" data-id="'+esc(p.id)+'">👏 응원</button>'+
           '<span class="cheer-count" id="cc-'+esc(p.id)+'">❤️ '+(p.cheers||0)+'</span></div></div>';
       });
