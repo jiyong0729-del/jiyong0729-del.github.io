@@ -144,6 +144,9 @@ body{
 }
 .player-card::after{content:"";position:absolute;right:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,rgba(214,158,0,0.15),transparent 70%)}
 .player-card:hover{transform:translateY(-6px);border-color:var(--gold);box-shadow:0 18px 40px rgba(0,30,80,0.15)}
+.player-card .photo{width:96px;height:96px;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 8px 20px rgba(0,30,80,0.18);margin-bottom:12px;background:#e2e8f0}
+.player-card .photo-wrap{position:relative;display:inline-block}
+.player-card .photo-num{position:absolute;right:-6px;bottom:6px;background:linear-gradient(135deg,var(--grana),var(--blau));color:#fff;font-size:14px;font-weight:900;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
 .player-card .num{font-size:40px;font-weight:900;color:var(--gold);line-height:1}
 .player-card h3{font-size:19px;color:#0f172a;margin:8px 0 4px}
 .player-card .role{font-size:12px;letter-spacing:1px;color:var(--grana);text-transform:uppercase;font-weight:700}
@@ -253,21 +256,21 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
     <h2 class="section-title">⭐ 내가 좋아하는 선수들</h2>
     <div class="grid">
       <a class="player-card" href="lewandowski.html">
-        <div class="num">9</div>
+        <div class="photo-wrap"><img class="photo" src="images/lewandowski.jpg" alt="로베르트 레반도프스키" loading="lazy"><span class="photo-num">9</span></div>
         <span class="role">Striker</span>
         <h3>로베르트 레반도프스키</h3>
         <p>내가 가장 좋아하는 선수! 완벽한 골 결정력과 위치 선정을 자랑하는 바르샤의 해결사.</p>
         <span class="more">생애 일대기 보기 →</span>
       </a>
       <a class="player-card" href="yamal.html">
-        <div class="num">19</div>
+        <div class="photo-wrap"><img class="photo" src="images/yamal.jpg" alt="라민 야말" loading="lazy"><span class="photo-num">19</span></div>
         <span class="role">Winger</span>
         <h3>라민 야말</h3>
         <p>라 마시아가 길러낸 천재 윙어. 놀라운 드리블과 창의성으로 바르샤의 미래를 이끄는 신성.</p>
         <span class="more">생애 일대기 보기 →</span>
       </a>
       <a class="player-card" href="messi.html">
-        <div class="num">10</div>
+        <div class="photo-wrap"><img class="photo" src="images/messi.jpg" alt="리오넬 메시" loading="lazy"><span class="photo-num">10</span></div>
         <span class="role">Legend</span>
         <h3>리오넬 메시</h3>
         <p>바르셀로나의 전설이자 역대 최고의 선수. 클럽의 영원한 상징.</p>
@@ -276,20 +279,20 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
     </div>
   </div>
 
-  <!-- 선수 인기 투표 (Supabase 연동) -->
+  <!-- 선수 인기 투표 (AWS 연동) -->
   <div class="section-card">
     <h2 class="section-title">⭐ 사람들이 가장 좋아하는 선수</h2>
-    <p style="font-size:14px;color:#64748b;margin-bottom:16px">바르샤 대표 선수 중 당신의 최애에게 투표하세요! 실시간 순위는 Supabase에 집계됩니다.</p>
+    <p style="font-size:14px;color:#64748b;margin-bottom:16px">바르샤 대표 선수 중 당신의 최애에게 투표하세요! 실시간 순위는 AWS(DynamoDB)에 집계됩니다.</p>
     <ul class="vote-list" id="voteList">
       <li class="gb-empty">투표 현황을 불러오는 중…</li>
     </ul>
     <p class="vote-status" id="voteStatus"></p>
   </div>
 
-  <!-- 방명록 (Supabase 연동) -->
+  <!-- 방명록 (AWS 연동) -->
   <div class="section-card">
     <h2 class="section-title">📖 방명록</h2>
-    <p style="font-size:14px;color:#64748b;margin-bottom:16px">바르샤 팬이라면 한마디 남겨주세요! 남긴 글은 Supabase에 저장됩니다.</p>
+    <p style="font-size:14px;color:#64748b;margin-bottom:16px">바르샤 팬이라면 한마디 남겨주세요! 남긴 글은 AWS(DynamoDB)에 저장되며, 내가 쓴 글은 직접 삭제할 수 있어요.</p>
 
     <form class="guestbook-form" id="gbForm">
       <div class="row">
@@ -306,12 +309,13 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
   </div>
 
   <footer>
-    <p>© 2026 FC Barcelona Fan Website · Built with Supabase</p>
+    <p>© 2026 FC Barcelona Fan Website · Built with AWS (Lambda · API Gateway · DynamoDB)</p>
+    <p style="font-size:11px;color:#94a3b8;margin-top:8px">선수 사진 출처: Wikimedia Commons (Robert Lewandowski — CC0 / Lionel Messi — CC BY 2.0, Rafael Amado Deras / Lamine Yamal — CC BY, WikiPortraits). 학습·비영리 과제용.</p>
     <p class="vb">Visca el Barça! 🔵🔴</p>
   </footer>
 </div>
 
-<!-- ====== Supabase 방명록 스크립트 ====== -->
+<!-- ====== 방명록 스크립트 (AWS) ====== -->
 <script>
 (function(){
   "use strict";
@@ -439,7 +443,7 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
 })();
 </script>
 
-<!-- ====== Supabase 선수 인기 투표 스크립트 ====== -->
+<!-- ====== 선수 인기 투표 스크립트 (AWS) ====== -->
 <script>
 (function(){
   "use strict";
