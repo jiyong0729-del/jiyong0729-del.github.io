@@ -210,6 +210,11 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
 .vote-status{font-size:13px;min-height:18px;margin-top:12px;color:#64748b}
 .vote-status.ok{color:#15803d}
 .vote-status.err{color:var(--grana)}
+/* iOS Safari 가로 넘침 방지 (2026-12-13 모바일 시험 관찰 반영) */
+html,body{overflow-x:hidden;max-width:100%}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+img{max-width:100%}
+.hero{isolation:isolate;contain:paint}
 </style>
 </head>
 <body>
@@ -310,7 +315,11 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
 
   <footer>
     <p>© 2026 FC Barcelona Fan Website · Built with AWS (Lambda · API Gateway · DynamoDB)</p>
-    <p style="font-size:11px;color:#94a3b8;margin-top:8px">선수 사진 출처: Wikimedia Commons (Robert Lewandowski — CC0 / Lionel Messi — CC BY 2.0, Rafael Amado Deras / Lamine Yamal — CC BY, WikiPortraits). 학습·비영리 과제용.</p>
+    <p style="font-size:11px;color:#94a3b8;margin-top:8px;line-height:1.7">선수 사진 출처: Wikimedia Commons —
+      <a href="https://commons.wikimedia.org/wiki/File:Robert_Lewandowski.jpg" target="_blank" rel="noopener" style="color:#64748b">Robert Lewandowski (CC0)</a> ·
+      <a href="https://commons.wikimedia.org/wiki/File:Lionel_Messi_Barca_training.jpg" target="_blank" rel="noopener" style="color:#64748b">Lionel Messi (Rafael Amado Deras)</a> ·
+      <a href="https://commons.wikimedia.org/wiki/File:Lamine_Yamal_in_2025_(cropped).jpg" target="_blank" rel="noopener" style="color:#64748b">Lamine Yamal</a>.
+      원본을 정사각형으로 잘라 사용했으며, 라이선스와 저작자는 각 파일 페이지에 있습니다. 학습·비영리 과제용.</p>
     <p class="vb">Visca el Barça! 🔵🔴</p>
   </footer>
 </div>
@@ -347,10 +356,12 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
   }
 
   // 내가 쓴 글 ID 기억 (로그인 없이 '본인만 삭제' 구현)
-  const MINE_KEY = 'barca_my_posts';
-  function getMine(){ try{ return JSON.parse(localStorage.getItem(MINE_KEY) || '[]'); }catch(e){ return []; } }
-  function addMine(id){ const a = getMine(); if(!a.includes(id)){ a.push(id); localStorage.setItem(MINE_KEY, JSON.stringify(a)); } }
-  function removeMine(id){ localStorage.setItem(MINE_KEY, JSON.stringify(getMine().filter(x => x !== id))); }
+  // 내가 쓴 글: { 글id: 삭제토큰 } — 토큰은 서버가 작성자에게만 발급하고, 삭제 시 서버가 확인
+  const MINE_KEY = 'barca_my_post_tokens';
+  function getTokens(){ try{ return JSON.parse(localStorage.getItem(MINE_KEY) || '{}'); }catch(e){ return {}; } }
+  function getMine(){ return Object.keys(getTokens()); }
+  function addMine(id, token){ const t = getTokens(); t[id] = token; localStorage.setItem(MINE_KEY, JSON.stringify(t)); }
+  function removeMine(id){ const t = getTokens(); delete t[id]; localStorage.setItem(MINE_KEY, JSON.stringify(t)); }
 
   // 조회: 최신순으로 방명록 불러오기 (AWS)
   async function loadEntries(){
@@ -390,7 +401,7 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
     try{
       const res = await fetch(API_BASE + '/api/guestbook', {
         method:'DELETE', headers:{'Content-Type':'application/json'},
-        body: JSON.stringify({ id })
+        body: JSON.stringify({ id, token: getTokens()[id] || '' })
       });
       const d = await res.json();
       if(!res.ok || !d.ok){ throw new Error(d.error || '삭제 실패'); }
@@ -421,7 +432,7 @@ footer .vb{color:var(--grana);font-weight:700;letter-spacing:1px}
       });
       const d = await res.json();
       if(!res.ok || !d.ok){ throw new Error(d.error || '저장 실패'); }
-      if(d.id){ addMine(d.id); }  // 내가 쓴 글로 기억 → 내 글에만 삭제 버튼
+      if(d.id && d.token){ addMine(d.id, d.token); }  // 내 글 id와 삭제 토큰 기억 → 내 글에만 삭제 버튼
     }catch(err){
       setStatus('저장 실패: ' + err.message + ' (다시 시도해주세요)', 'err');
       submitBtn.disabled = false;

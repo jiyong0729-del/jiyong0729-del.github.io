@@ -70,6 +70,11 @@ footer{text-align:center;padding:30px 0;font-size:13px;color:#64748b}
 .p-avatar{width:44px;height:44px;border-radius:50%;object-fit:cover;flex-shrink:0;border:2px solid #fff;box-shadow:0 3px 8px rgba(0,30,80,.15);background:#e2e8f0}
 .p-ini{width:44px;height:44px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;color:#fff;background:linear-gradient(135deg,#004d98,#a50044);border:2px solid #fff}
 .p-top{display:flex;align-items:center;gap:10px}
+/* iOS Safari 가로 넘침 방지 (2026-12-13 모바일 시험 관찰 반영) */
+html,body{overflow-x:hidden;max-width:100%}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+img{max-width:100%}
+.hero{isolation:isolate;contain:paint}
 </style>
 </head>
 <body>
@@ -103,7 +108,14 @@ footer{text-align:center;padding:30px 0;font-size:13px;color:#64748b}
     </ul>
   </div>
 
-  <footer>© 2026 FC Barcelona Fan Website · <span class="vb">Visca el Barça! 🔵🔴</span></footer>
+  <footer>© 2026 FC Barcelona Fan Website · <span class="vb">Visca el Barça! 🔵🔴</span>
+    <p style="font-size:11px;color:#94a3b8;margin-top:8px;line-height:1.7">선수 사진 출처: Wikimedia Commons —
+      <a href="https://commons.wikimedia.org/wiki/File:Marc-Andr%C3%A9_ter_Stegen_(cropped).jpg" target="_blank" rel="noopener" style="color:#64748b">Marc-André ter Stegen (CC BY-SA 3.0)</a> ·
+      <a href="https://commons.wikimedia.org/wiki/File:Pau_Cubarsi_Argentina_v_Spain_19_July_2026-287_(cropped).jpg" target="_blank" rel="noopener" style="color:#64748b">Pau Cubarsí (Bryan Berlin / WikiPortraits)</a> ·
+      <a href="https://commons.wikimedia.org/wiki/File:Lamine_Yamal_in_2025_(cropped).jpg" target="_blank" rel="noopener" style="color:#64748b">Lamine Yamal</a> ·
+      <a href="https://commons.wikimedia.org/wiki/File:Robert_Lewandowski.jpg" target="_blank" rel="noopener" style="color:#64748b">Robert Lewandowski (CC0)</a>.
+      원본을 정사각형으로 잘라 사용했으며, 라이선스와 저작자는 각 파일 페이지에 있습니다. 사진이 없는 선수는 이름 첫 글자로 표시합니다.</p>
+  </footer>
 </div>
 
 <script>
